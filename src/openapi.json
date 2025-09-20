@@ -1,0 +1,842 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ダンカグライク API Server 仕様",
+    "version": "0.0.4"
+  },
+  "tags": [
+    {
+      "name": "support",
+      "description": "機能のサポート情報"
+    },
+    {
+      "name": "contents",
+      "description": "コンテンツ情報"
+    },
+    {
+      "name": "likes",
+      "description": "いいね情報"
+    },
+    {
+      "name": "accounts",
+      "description": "アカウント情報"
+    },
+    {
+      "name": "ranking",
+      "description": "ランキング情報"
+    }
+  ],
+  "paths": {
+    "/support": {
+      "get": {
+        "tags": [
+          "support"
+        ],
+        "summary": "APIサーバーの機能一覧API",
+        "description": "有効なAPIサーバーの機能を返します",
+        "responses": {
+          "200": {
+            "description": "success operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contents": {
+                      "type": "boolean"
+                    },
+                    "accounts": {
+                      "type": "boolean"
+                    },
+                    "ranking": {
+                      "type": "boolean"
+                    },
+                    "options": {
+                      "type": "object",
+                      "properties": {
+                        "requireAccountEmail": {
+                          "type": "boolean",
+                          "description": "アカウント登録にメールアドレスを必須にするか"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/contents": {
+      "get": {
+        "tags": [
+          "contents"
+        ],
+        "summary": "コンテンツ一覧API",
+        "description": "コンテンツ一覧を全件取得して返却します <br>\nidの昇順。\n",
+        "responses": {
+          "200": {
+            "description": "success operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "format": "int64",
+                            "example": 10,
+                            "description": "コンテンツid番号"
+                          },
+                          "contentType": {
+                            "type": "integer",
+                            "enum": [
+                              0,
+                              1,
+                              2,
+                              3
+                            ],
+                            "description": "dictionary:\n  * 0 Songs\n  * 1 NoteSkins\n  * 2 SoundEffects\n  * 3 GlobalLua\n  * 4 Infomation\n"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "タイトル名"
+                          },
+                          "publisher": {
+                            "type": "string",
+                            "description": "発行者名"
+                          },
+                          "date": {
+                            "type": "string",
+                            "example": "1/31/2025 7:29:55 AM",
+                            "format": "date",
+                            "description": "UTC時間"
+                          },
+                          "downloadCount": {
+                            "type": "integer",
+                            "description": "ダウンロード数"
+                          },
+                          "voteAverageScore": {
+                            "type": "number",
+                            "description": "評価の平均値"
+                          },
+                          "songInfo": {
+                            "type": "object",
+                            "$ref": "#/components/schemas/SongInfo"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/contents/{id}/description": {
+      "get": {
+        "tags": [
+          "contents"
+        ],
+        "summary": "コンテンツ詳細API",
+        "description": "コンテンツ詳細を取得して返却します\n",
+        "responses": {
+          "200": {
+            "description": "success operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "string",
+                      "description": "コンテンツの説明文"
+                    },
+                    "downloadUrl": {
+                      "type": "string",
+                      "description": ".zipファイルのURL"
+                    },
+                    "imageUrl": {
+                      "type": "string",
+                      "description": "100x100サイズの画像"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/contents/{id}/downloaded": {
+      "put": {
+        "tags": [
+          "contents"
+        ],
+        "summary": "コンテンツのダウンロード済みAPI",
+        "description": "コンテンツのダウンロードカウントを1増やします",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/contents/{id}/vote": {
+      "get": {
+        "tags": [
+          "contents"
+        ],
+        "summary": "コンテンツ評価の取得API",
+        "description": "contentIdのコンテンツ評価を取得する",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "votes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Vote"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "contents"
+        ],
+        "summary": "コンテンツ評価の新規登録API",
+        "description": "contentIdのコンテンツ評価を新規登録する",
+        "parameters": [],
+        "requestBody": {
+          "description": "vote",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Vote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "contents"
+        ],
+        "summary": "コンテンツ評価の編集API",
+        "description": "contentIdのコンテンツ評価を編集する",
+        "parameters": [],
+        "requestBody": {
+          "description": "vote",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Vote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/likes/{userId}": {
+      "get": {
+        "tags": [
+          "likes"
+        ],
+        "summary": "いいね情報取得API",
+        "description": "ユーザーのいいね情報を取得します\n",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "likes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Like"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "likes"
+        ],
+        "summary": "評価のいいねAPI",
+        "description": "評価のいいね数を1増やします <br>\n評価のいいね対象はRequest bodyに設定されます\n",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "voteId": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/accounts": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "アカウント情報登録API",
+        "description": "ユーザーのアカウント情報を新規登録します",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "メールアドレス（任意）"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "アカウントID文字列"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "パスワード"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "アカウント情報更新API",
+        "description": "ユーザーのアカウント情報を更新します",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Account"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/accounts/login": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "アカウントログインAPI",
+        "description": "アカウントにログインします",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountId": {
+                    "type": "string",
+                    "description": "アカウントID文字列"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "パスワード"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "account": {
+                      "type": "object",
+                      "properties": {
+                        "accountId": {
+                          "type": "string",
+                          "description": "アカウントID文字列"
+                        },
+                        "token": {
+                          "type": "string",
+                          "description": "JWTトークン"
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "アカウント名"
+                        },
+                        "icon": {
+                          "type": "integer",
+                          "description": "アイコン画像ID"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/accounts/request-password-reset": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "パスワードリセットリクエストAPI",
+        "description": "ユーザーのメールアドレスにパスワードリセット用のリンクを送信します",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/ranking": {
+      "get": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "ランキングを取得する",
+        "description": "上位200件のランキングを取得する",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "chartHash",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "曲の識別用ハッシュ"
+          },
+          {
+            "in": "query",
+            "name": "difficulty",
+            "schema": {
+              "type": "integer"
+            },
+            "required": true,
+            "description": "難易度"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ランキング取得成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ranking": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RankingItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "必須パラメータ不足"
+          },
+          "500": {
+            "description": "サーバーエラー"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "ランキングの作成または更新",
+        "description": "ランキングを登録、または既存データを更新する",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "songTitle",
+                  "difficulty",
+                  "chartHash",
+                  "accountId",
+                  "accountToken",
+                  "score",
+                  "maxScore"
+                ],
+                "properties": {
+                  "songTitle": {
+                    "type": "string",
+                    "description": "曲名"
+                  },
+                  "difficulty": {
+                    "type": "integer",
+                    "description": "難易度"
+                  },
+                  "chartHash": {
+                    "type": "string",
+                    "description": "譜面の識別用ハッシュ"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "description": "ユーザーID"
+                  },
+                  "accountToken": {
+                    "type": "string",
+                    "description": "アカウントのトークン"
+                  },
+                  "score": {
+                    "type": "integer",
+                    "description": "プレイ時のスコア"
+                  },
+                  "maxScore": {
+                    "type": "integer",
+                    "description": "その曲の最大スコア（満点判定用）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功 or 更新不要",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostRankingResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "新規登録成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostRankingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "パラメータ不足"
+          },
+          "500": {
+            "description": "サーバーエラー"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Vote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "contentId": {
+            "type": "integer",
+            "description": "コンテンツのid番号"
+          },
+          "userId": {
+            "type": "string",
+            "description": "ユーザー固有のid文字列"
+          },
+          "name": {
+            "type": "string",
+            "description": "投稿者名"
+          },
+          "score": {
+            "type": "integer",
+            "description": "評価の値 (1~5)"
+          },
+          "comment": {
+            "type": "string",
+            "description": "評価一覧で表示されるコメント"
+          },
+          "like": {
+            "type": "integer",
+            "description": "いいね数"
+          },
+          "date": {
+            "type": "string",
+            "description": "UTC時間"
+          }
+        }
+      },
+      "Like": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "いいねしたユーザーのid文字列"
+          },
+          "voteId": {
+            "type": "integer",
+            "description": "評価のid番号"
+          }
+        }
+      },
+      "SongInfo": {
+        "type": "object",
+        "properties": {
+          "difficulties": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "example": [
+              0,
+              0,
+              0,
+              24,
+              29
+            ],
+            "description": "譜面の難易度をEasy,Normal,Hard,Extra,Lunaticの順番で記述します。<br>譜面がない場合は0、難易度がXの場合は-1を指定してください。"
+          },
+          "hasLua": {
+            "type": "boolean",
+            "description": "Luaを使用している譜面であればtrue、そうでなければfalseを指定してください。"
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "アカウントID文字列"
+          },
+          "password": {
+            "type": "string",
+            "description": "アカウントのパスワード"
+          },
+          "token": {
+            "type": "string",
+            "description": "JWTトークン"
+          },
+          "name": {
+            "type": "string",
+            "description": "アカウント名"
+          },
+          "icon": {
+            "type": "integer",
+            "description": "アイコン画像ID"
+          }
+        }
+      },
+      "RankingItem": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "integer",
+            "example": 123456
+          },
+          "abCount": {
+            "type": "integer",
+            "example": 2
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2025-08-18"
+          },
+          "account": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string",
+                "example": "Player1"
+              },
+              "icon": {
+                "type": "integer",
+                "example": 3
+              }
+            }
+          }
+        }
+      },
+      "PostRankingResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Ranking updated successfully."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          }
+        }
+      }
+    }
+  }
+}
