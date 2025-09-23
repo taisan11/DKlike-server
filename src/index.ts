@@ -4,12 +4,13 @@ import { vValidator } from '@hono/valibot-validator'
 import * as t from './types'
 import {drizzle} from "drizzle-orm/bun-sqlite"
 import {Database} from "bun:sqlite"
-import { eq,and,desc } from 'drizzle-orm'
+import { eq,and,desc,sql } from 'drizzle-orm'
 import * as s from "./schema"
 import {sign,verify} from "hono/jwt"
+import api from "./api"
 
 const app = new Hono()
-const db = drizzle(new Database("./sqlite.db"))
+export const db = drizzle(new Database("./sqlite.db"))
 
 //stub
 const jwtSecret = "your_jwt_secret"
@@ -44,6 +45,19 @@ async function SHA256WithSalt(data: string, salt: string): Promise<string> {
   const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
   return hashHex
 }
+
+async function updateVoteAverageScore(contentId: number) {
+  const contentVotes = await db.select().from(s.votes).where(eq(s.votes.contentId,contentId));
+
+  if (contentVotes.length == 0) {
+    return;
+  }
+
+  let total = 0;
+  contentVotes.forEach((v) => (total += Number(v.score)));
+  const averageScore = total / contentVotes.length;
+  await db.update(s.contents).set({ voteAverageScore: averageScore }).where(eq(s.contents.id, contentId));
+};
 
 app.use(logger())
 
@@ -94,24 +108,72 @@ app.get('/contents/:id/description', (c) => {
   return c.json(res)
 })
 
-app.put('/contents/:id/downloaded', (c) => {
+app.put('/contents/:id/downloaded', async (c) => {
   const res: t.ContentDownloadedResponse = { message: 'Success' }
+  await db.update(s.contents).set({ downloadCount: sql`${s.contents.downloadCount} + 1` }).where(eq(s.contents.id, Number(c.req.param('id'))));
   return c.json(res)
 })
 
 // Vote list for a content
-app.get('/contents/:id/vote', (c) => {
-  const res: t.VotesResponse = { votes: [] }
+app.get('/contents/:id/vote', async (c) => {
+  const hoi = await db.select().from(s.votes).where(eq(s.votes.id, Number(c.req.param('id')))) as t.Vote[]
+  const res: t.VotesResponse = { votes: hoi }
   return c.json(res)
 })
 
 app.post('/contents/:id/vote', vValidator('json', t.PostVoteRequestSchema), async (c) => {
   const body = c.req.valid('json')
+  const content = await db.select().from(s.contents).where(eq(s.contents.id, Number(c.req.param('id')))).limit(1)
+  if (!content || content.length === 0) {
+    return c.json({ message: 'Content not found' }, 404)
+  }
+  const existingVote = await db.select().from(s.votes).where(and(
+    eq(s.votes.contentId, Number(c.req.param('id'))),
+    eq(s.votes.userId, body.userId)
+  )).limit(1)
+  if (existingVote.length > 0) {
+    return c.json({ message: 'You have already voted for this content' }, 400)
+  }
+  const today = new Date().toISOString().split("T")[0];
+  await db.insert(s.votes).values({
+    contentId: Number(c.req.param('id')),
+    userId: body.userId,
+    name: body.name,
+    score: body.score,
+    comment: body.comment,
+    like: body.like||0,
+    date: body.date
+  })
+  await updateVoteAverageScore(Number(c.req.param('id')));
   return c.json({ message: 'Success' })
 })
 
 app.put('/contents/:id/vote', vValidator('json', t.PutVoteRequestSchema), async (c) => {
   const body = c.req.valid('json')
+  const content = await db.select().from(s.contents).where(eq(s.contents.id, Number(c.req.param('id')))).limit(1)
+  if (!content || content.length === 0) {
+    return c.json({ message: 'Content not found' }, 404)
+  }
+  const existingVote = await db.select().from(s.votes).where(and(
+    eq(s.votes.contentId, Number(c.req.param('id'))),
+    eq(s.votes.userId, body.userId)
+  )).limit(1)
+  if (existingVote.length === 0) {
+    return c.json({ message: 'Vote not found' }, 404)
+  }
+  const today = new Date().toISOString().split("T")[0];
+  await db.update(s.votes).set({
+    name: body.name,
+    score: body.score,
+    comment: body.comment,
+    like:0,
+    date: body.date
+  }).where(and(
+    eq(s.votes.contentId, Number(c.req.param('id'))),
+    eq(s.votes.userId, body.userId)
+  ))
+  await db.delete(s.likes).where(eq(s.likes.voteId, existingVote[0].id!));
+  await updateVoteAverageScore(Number(c.req.param('id')));
   return c.json({ message: 'Success' })
 })
 
@@ -126,6 +188,7 @@ app.get('/likes/:userId', async (c) => {
 
 app.put('/likes/:userId', vValidator('json', t.PutLikeRequestSchema), async (c) => {
   const body = c.req.valid('json')
+  await db.insert(s.likes).values({ userId: c.req.param('userId'), voteId: body.voteId })
   return c.json({ message: 'Success' })
 })
 
@@ -169,6 +232,7 @@ app.post('/accounts/login', vValidator('json', t.LoginRequestSchema), async (c) 
     message: 'Success',
     account: { accountId: account[0].accountId!, token: token, name: account[0].name!, icon: account[0].icon! }
   }
+  await db.update(s.accounts).set({ token: token }).where(eq(s.accounts.accountId, body.accountId))
   return c.json(res,201)
 })
 
@@ -227,13 +291,12 @@ app.get('/ranking', async (c) => {
   if (isNaN(difficulty)) {
     return c.json({ message: 'Invalid difficulty' }, 400)
   }
-
+  console.log(await db.select().from(s.ranking))
   // DBからランキングを取得（スコア降順、上位200件）
   const rankings = await db.select().from(s.ranking).where(and(
-    eq(s.ranking.chartHash, chartHash),
+    eq(s.ranking.chartHash, chartHash.trim()),
     eq(s.ranking.difficulty, difficulty)
   )).orderBy(desc(s.ranking.score)).limit(200)
-
   // RankingItemを作成
   const rankingItems: t.RankingItem[] = []
   for (const rank of rankings) {
@@ -322,5 +385,7 @@ app.post('/ranking', vValidator('json', t.PostRankingRequestSchema), async (c) =
   const res: t.PostRankingResponse = { message: 'Ranking created successfully.', error: null };
   return c.json(res, 201);
 })
+
+app.route('/api', api)
 
 export default app

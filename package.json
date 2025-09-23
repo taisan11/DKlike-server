@@ -6,11 +6,11 @@
   "dependencies": {
     "@hono/valibot-validator": "^0.5.3",
     "drizzle-orm": "^0.44.5",
-    "hono": "^4.9.6",
+    "hono": "^4.9.8",
     "valibot": "^1.1.0"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/bun": "^1.2.22",
     "drizzle-kit": "^0.31.4",
     "uqr": "^0.1.2"
   }

@@ -15,7 +15,7 @@ export const contents = sqliteTable('contents', {
 });
 
 export const votes = sqliteTable('votes', {
-    id: integer('id').primaryKey(),
+    id: integer('id').primaryKey({autoIncrement:true}),
     contentId: integer('content_id').notNull(),
     userId: text('user_id').notNull(),
     name: text('name'),

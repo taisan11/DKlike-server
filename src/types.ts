@@ -138,23 +138,26 @@ export const PutLikeRequestSchema = v.object({
   voteId: v.number()
 })
 
+const accountId = v.pipe(v.string(), v.minLength(6), v.maxLength(20), v.regex(/^[!-~]+$/))
+const password = v.pipe(v.string(), v.minLength(6), v.maxLength(20), v.regex(/^[!-~]+$/))
+
 export const CreateAccountRequestSchema = v.object({
-  email: v.optional(v.pipe(v.string(), v.email())),
-  accountId: v.string(),
-  password: v.string()
+  email: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.email())])),
+  accountId,
+  password
 })
 
 export const UpdateAccountRequestSchema = v.object({
-  accountId: v.string(),
+  accountId,
   token: v.string(),
-  name: v.optional(v.string()),
+  name: v.optional(v.pipe(v.string(),v.maxLength(20))),
   icon: v.optional(v.number()),
-  password: v.optional(v.string())
+  password: v.optional(password)
 })
 
 export const LoginRequestSchema = v.object({
-  accountId: v.string(),
-  password: v.string()
+  accountId,
+  password: password
 })
 
 export const PasswordResetRequestSchema = v.object({
@@ -165,7 +168,7 @@ export const PostRankingRequestSchema = v.object({
   songTitle: v.string(),
   difficulty: v.number(),
   chartHash: v.string(),
-  accountId: v.string(),
+  accountId,
   accountToken: v.string(),
   score: v.number(),
   maxScore: v.number()
